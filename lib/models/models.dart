@@ -15,10 +15,14 @@ String monthFull(DateTime d) => _monthsFull[d.month - 1];
 String weekdayShort(DateTime d) => _weekdaysShort[d.weekday - 1];
 
 class ItineraryItem {
-  ItineraryItem({required this.day, this.time, required this.text});
+  ItineraryItem({required this.day, this.time, required this.text, this.order = 0});
   final int day;
   String? time;
   String text;
+
+  /// Position within the day — the sole in-day sort key. Press-and-hold
+  /// drag-reorder mutates it; setting a time does not re-sort.
+  int order;
 }
 
 class Place {
@@ -36,30 +40,30 @@ class FoodItem {
 class DiaryEntry {
   DiaryEntry({
     required this.day,
-    this.title,
     this.text = '',
-    this.photoCount = 0,
-    this.photoLabel,
     DateTime? updatedAt,
   }) : updatedAt = updatedAt ?? DateTime.now();
 
   final int day;
-
-  /// Optional short title ("Fushimi Inari"); shown as "Day 2 · Fushimi Inari".
-  String? title;
   String text;
-  int photoCount;
-
-  /// Placeholder caption for the book-page photo block.
-  String? photoLabel;
   DateTime updatedAt;
 }
 
 class TripPhoto {
-  TripPhoto.placeholder(this.placeholderLabel) : file = null;
-  TripPhoto.picked(this.file) : placeholderLabel = null;
+  TripPhoto.placeholder(this.placeholderLabel, {this.day = 1, this.aspect})
+      : file = null;
+  TripPhoto.picked(this.file, {this.day = 1, this.aspect})
+      : placeholderLabel = null;
   final String? placeholderLabel;
   final XFile? file;
+
+  /// Trip day the photo belongs to (photos are grouped by day, and the book
+  /// binds each day's plates in after that day's diary page).
+  final int day;
+
+  /// width/height, read from the image header once picked. The book uses it
+  /// to choose the photo's plate cell (full-width, tall, or single).
+  double? aspect;
 }
 
 class Trip {
@@ -143,24 +147,22 @@ class Trip {
     return dateRangeLabel.toUpperCase();
   }
 
-  /// "Day 2 · Fushimi Inari" (or the date when the entry has no title).
-  String entryTitle(DiaryEntry e) {
-    if (e.title != null && e.title!.isNotEmpty) return 'Day ${e.day} · ${e.title}';
-    final d = dateOfDay(e.day);
-    if (d == null) return 'Day ${e.day}';
-    return 'Day ${e.day} · ${weekdayShort(d)}, ${monthShort(d)} ${d.day}';
+  List<TripPhoto> photosOfDay(int day) =>
+      [for (final p in photos) if (p.day == day) p];
+
+  /// A day's itinerary, ordered by each item's [ItineraryItem.order].
+  List<ItineraryItem> itineraryOfDay(int day) {
+    final items = [for (final i in itinerary) if (i.day == day) i];
+    items.sort((a, b) => a.order.compareTo(b.order));
+    return items;
   }
 
-  /// "Apr 7" — diary row date.
-  String entryDateShort(DiaryEntry e) {
-    final d = dateOfDay(e.day);
-    return d == null ? '' : '${monthShort(d)} ${d.day}';
-  }
-
-  /// "Tue, Apr 7" — diary editor date line.
-  String entryDateLong(DiaryEntry e) {
-    final d = dateOfDay(e.day);
-    return d == null ? '' : '${weekdayShort(d)}, ${monthShort(d)} ${d.day}';
+  /// The diary entry for a day, if one has been written.
+  DiaryEntry? diaryOfDay(int day) {
+    for (final e in diary) {
+      if (e.day == day) return e;
+    }
+    return null;
   }
 
   int get planItemCount => itinerary.length + places.length + food.length;

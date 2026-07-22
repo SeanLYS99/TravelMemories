@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 import 'package:image_picker/image_picker.dart';
@@ -10,9 +11,11 @@ import '../models/models.dart';
 enum SyncState { synced, saving, pending }
 
 class AppState extends ChangeNotifier {
-  AppState() : trips = sampleTrips();
+  AppState();
 
-  final List<Trip> trips;
+  /// In-memory only — trips live for the session and clear when the app is
+  /// closed. No sample/seed data: the shelf starts empty.
+  final List<Trip> trips = [];
 
   bool signedIn = false;
   bool onboarded = false;
@@ -22,6 +25,10 @@ class AppState extends ChangeNotifier {
   String get monogram => accountEmail.substring(0, 1).toUpperCase();
 
   SyncState sync = SyncState.synced;
+
+  /// Bumped on every trip write — the book's pagination memo key.
+  int revision = 0;
+
   Timer? _saveTimer;
   Timer? _stallTimer;
 
@@ -40,70 +47,11 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Trip createTrip({
-    required String name,
-    required String destination,
-    DateTime? start,
-    DateTime? end,
-  }) {
-    // The system picks the cover color: next unused seed keeps every
-    // trip's cloth distinct.
-    final seed = trips.isEmpty
-        ? 0
-        : trips.map((t) => t.coverSeed).reduce((a, b) => a > b ? a : b) + 1;
-    final trip = Trip(
-      name: name,
-      destination: destination,
-      coverSeed: seed,
-      start: start,
-      end: end,
-    );
-    trips.insert(0, trip);
-    notifyListeners();
-    return trip;
-  }
-
-  void addItineraryItem(Trip trip, int day, String text, {String? time}) {
-    trip.itinerary.add(ItineraryItem(day: day, time: time, text: text));
-    notifyListeners();
-  }
-
-  void addPlace(Trip trip, String name, {String area = ''}) {
-    trip.places.add(Place(name: name, area: area));
-    notifyListeners();
-  }
-
-  void addFood(Trip trip, String text) {
-    trip.food.add(FoodItem(text: text));
-    notifyListeners();
-  }
-
-  void toggleFood(Trip trip, FoodItem item) {
-    item.done = !item.done;
-    notifyListeners();
-  }
-
-  /// The next day of the trip without an entry, for "+ Write about a day".
-  DiaryEntry startEntry(Trip trip) {
-    final taken = trip.diary.map((e) => e.day).toSet();
-    var day = 1;
-    final last = trip.dayCount == 0 ? 1000 : trip.dayCount;
-    while (taken.contains(day) && day < last) {
-      day++;
-    }
-    final entry = DiaryEntry(day: day);
-    trip.diary
-      ..add(entry)
-      ..sort((a, b) => a.day.compareTo(b.day));
-    notifyListeners();
-    return entry;
-  }
-
-  /// Autosave on debounce — no Save button anywhere. A write shows "Saving…";
-  /// only a write pending unusually long (~30s) escalates the label.
-  void updateDiaryText(Trip trip, DiaryEntry entry, String text) {
-    entry.text = text;
-    entry.updatedAt = DateTime.now();
+  /// Every trip write goes through here: bumps [revision], flips the sync
+  /// label to "Saving…" (debounced back to silence), and notifies. Only a
+  /// write pending unusually long (~30s) escalates the label.
+  void _markSaving() {
+    revision++;
     sync = SyncState.saving;
     notifyListeners();
 
@@ -111,6 +59,7 @@ class AppState extends ChangeNotifier {
     _saveTimer = Timer(const Duration(milliseconds: 900), () {
       sync = SyncState.synced;
       _stallTimer?.cancel();
+      _stallTimer = null;
       notifyListeners();
     });
     _stallTimer ??= Timer(const Duration(seconds: 30), () {
@@ -122,9 +71,161 @@ class AppState extends ChangeNotifier {
     });
   }
 
-  void addPhotos(Trip trip, List<XFile> files) {
-    trip.photos.addAll(files.map(TripPhoto.picked));
+  /// "+ New trip" opens a blank book — the draft exists at once and fills in
+  /// as the user types on the cloth. The system picks the cover color: next
+  /// unused seed keeps every trip's cloth distinct.
+  Trip createDraftTrip() {
+    final seed = trips.isEmpty
+        ? 0
+        : trips.map((t) => t.coverSeed).reduce((a, b) => a > b ? a : b) + 1;
+    final trip = Trip(name: '', destination: '', coverSeed: seed);
+    trips.insert(0, trip);
     notifyListeners();
+    return trip;
+  }
+
+  /// A book left with nothing on it silently vanishes from the shelf —
+  /// no error states, matching the no-forms philosophy.
+  void discardTripIfEmpty(Trip trip) {
+    final empty = trip.name.trim().isEmpty &&
+        trip.destination.trim().isEmpty &&
+        trip.start == null &&
+        trip.end == null &&
+        trip.itinerary.isEmpty &&
+        trip.places.isEmpty &&
+        trip.food.isEmpty &&
+        trip.diary.every((e) => e.text.trim().isEmpty) &&
+        trip.photos.isEmpty;
+    if (empty && trips.remove(trip)) notifyListeners();
+  }
+
+  void renameTrip(Trip trip, String name) {
+    trip.name = name;
+    _markSaving();
+  }
+
+  void setTripDestination(Trip trip, String destination) {
+    trip.destination = destination;
+    _markSaving();
+  }
+
+  void setTripDates(Trip trip, DateTime? start, DateTime? end) {
+    trip.start = start;
+    trip.end = end;
+    _markSaving();
+  }
+
+  void deleteTrip(Trip trip) {
+    trips.remove(trip);
+    notifyListeners();
+  }
+
+  void addItineraryItem(Trip trip, int day, String text, {String? time}) {
+    final order = trip.itineraryOfDay(day).length;
+    trip.itinerary.add(ItineraryItem(day: day, time: time, text: text, order: order));
+    _markSaving();
+  }
+
+  void updateItineraryItem(ItineraryItem item, {required String text, String? time}) {
+    item.text = text;
+    item.time = time;
+    _markSaving();
+  }
+
+  void removeItineraryItem(Trip trip, ItineraryItem item) {
+    trip.itinerary.remove(item);
+    _markSaving();
+  }
+
+  /// Move [item] to [newIndex] within its day, renumbering the day's orders.
+  void reorderItineraryItem(Trip trip, ItineraryItem item, int newIndex) {
+    final day = trip.itineraryOfDay(item.day);
+    day.remove(item);
+    day.insert(newIndex.clamp(0, day.length), item);
+    for (var i = 0; i < day.length; i++) {
+      day[i].order = i;
+    }
+    _markSaving();
+  }
+
+  void addPlace(Trip trip, String name, {String area = ''}) {
+    trip.places.add(Place(name: name, area: area));
+    _markSaving();
+  }
+
+  void updatePlace(Place place, {required String name, String area = ''}) {
+    place.name = name;
+    place.area = area;
+    _markSaving();
+  }
+
+  void removePlace(Trip trip, Place place) {
+    trip.places.remove(place);
+    _markSaving();
+  }
+
+  void addFood(Trip trip, String text) {
+    trip.food.add(FoodItem(text: text));
+    _markSaving();
+  }
+
+  void updateFood(FoodItem item, String text) {
+    item.text = text;
+    _markSaving();
+  }
+
+  void removeFood(Trip trip, FoodItem item) {
+    trip.food.remove(item);
+    _markSaving();
+  }
+
+  void toggleFood(Trip trip, FoodItem item) {
+    item.done = !item.done;
+    _markSaving();
+  }
+
+  /// The diary entry for a day, created lazily on first use so untouched
+  /// days add no model rows.
+  DiaryEntry diaryFor(Trip trip, int day) {
+    final existing = trip.diaryOfDay(day);
+    if (existing != null) return existing;
+    final entry = DiaryEntry(day: day);
+    trip.diary
+      ..add(entry)
+      ..sort((a, b) => a.day.compareTo(b.day));
+    return entry;
+  }
+
+  /// Autosave on debounce — no Save button anywhere.
+  void updateDiaryText(Trip trip, DiaryEntry entry, String text) {
+    entry.text = text;
+    entry.updatedAt = DateTime.now();
+    _markSaving();
+  }
+
+  void addPhotos(Trip trip, List<XFile> files, {int day = 1}) {
+    final added = [for (final f in files) TripPhoto.picked(f, day: day)];
+    trip.photos.addAll(added);
+    _markSaving();
+    for (final photo in added) {
+      _readAspect(photo);
+    }
+  }
+
+  /// Decode just the image header for width/height — the book picks each
+  /// photo's cell from its aspect ratio.
+  Future<void> _readAspect(TripPhoto photo) async {
+    try {
+      final bytes = await photo.file!.readAsBytes();
+      final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
+      final descriptor = await ui.ImageDescriptor.encoded(buffer);
+      photo.aspect = descriptor.width / descriptor.height;
+      descriptor.dispose();
+      buffer.dispose();
+      notifyListeners();
+    } catch (_) {
+      // Unknown aspect → the photo renders as a single cell.
+    }
   }
 
   @override
@@ -133,117 +234,6 @@ class AppState extends ChangeNotifier {
     _stallTimer?.cancel();
     super.dispose();
   }
-}
-
-/// Sample data from the handoff spec.
-List<Trip> sampleTrips() {
-  final kyoto = Trip(
-    name: 'Kyoto',
-    destination: 'Kyoto, Japan',
-    coverSeed: 0, // umber
-    start: DateTime(2026, 4, 6),
-    end: DateTime(2026, 4, 11),
-    itinerary: [
-      ItineraryItem(day: 1, time: '14:10', text: 'Arrive KIX'),
-      ItineraryItem(day: 1, time: '15:30', text: 'Haruka express to Kyoto Station'),
-      ItineraryItem(day: 1, time: '17:00', text: 'Check in — machiya in Gion'),
-      ItineraryItem(day: 2, time: '06:30', text: 'Fushimi Inari at dawn'),
-      ItineraryItem(day: 2, time: '12:00', text: 'Nishiki Market lunch'),
-      ItineraryItem(day: 2, time: '16:30', text: 'Kiyomizu-dera at dusk'),
-      ItineraryItem(day: 3, time: '09:00', text: 'Arashiyama bamboo grove'),
-    ],
-    places: [
-      Place(name: 'Kinkaku-ji', area: 'north Kyoto'),
-      Place(name: "Philosopher's Path", area: 'Higashiyama'),
-      Place(name: 'Tenryū-ji garden', area: 'Arashiyama'),
-      Place(name: 'Ippodo Tea', area: 'Teramachi'),
-      Place(name: 'Kōdai-ji night illumination', area: 'Gion'),
-    ],
-    food: [
-      FoodItem(text: 'Matcha parfait — Saryo Tsujiri', done: true),
-      FoodItem(text: 'Tsukemen — Gion Duck Noodles'),
-      FoodItem(text: 'Kaiseki dinner — booked Day 4'),
-      FoodItem(text: "7-Eleven egg sando — Hana's pick"),
-    ],
-    diary: [
-      DiaryEntry(
-        day: 1,
-        title: 'Arrival in the rain',
-        text: 'We landed in rain, the good kind — soft and even, like the city '
-            'was being developed in a darkroom. The Haruka smelled of wet wool. '
-            'Hana slept on my shoulder from Ōsaka onward and missed every rice field.',
-        photoCount: 2,
-        photoLabel: 'photo — haruka train window, rain',
-      ),
-      DiaryEntry(
-        day: 2,
-        title: 'Fushimi Inari',
-        text: 'The vermillion gates went on longer than any photograph had '
-            'promised. We started before six and had whole stretches to ourselves '
-            '— just cedar, fox statues, and our own footsteps.',
-        photoCount: 3,
-        photoLabel: 'photo — fushimi inari, first light',
-      ),
-      DiaryEntry(
-        day: 4,
-        title: 'Kaiseki',
-        text: 'Kaiseki at the counter. Nine courses, each one an argument for '
-            'paying attention. The chef told us the yuba was made that morning; '
-            'I believed him completely. We walked home along the canal without '
-            'talking much, which is its own kind of conversation.',
-      ),
-    ],
-    photos: [
-      for (final label in [
-        'torii gates', 'bamboo grove', 'tea house', 'market', 'egg sando',
-        'river walk', 'moss garden', 'train window', 'lanterns',
-        'night streets', 'kaiseki', 'canal, dusk',
-      ])
-        TripPhoto.placeholder(label),
-      for (var i = 0; i < 20; i++) TripPhoto.placeholder(null),
-    ],
-  );
-
-  final seoul = Trip(
-    name: 'Seoul',
-    destination: 'Seoul, Korea',
-    coverSeed: 1, // moss
-    start: DateTime(2026, 11, 12),
-    end: DateTime(2026, 11, 18),
-    itinerary: [
-      ItineraryItem(day: 1, time: '11:05', text: 'Arrive ICN'),
-      ItineraryItem(day: 1, time: '13:00', text: 'AREX to Seoul Station'),
-      ItineraryItem(day: 2, time: '10:00', text: 'Gyeongbokgung Palace'),
-      ItineraryItem(day: 3, text: 'Bukchon Hanok Village walk'),
-    ],
-    places: [
-      Place(name: 'Gwangjang Market', area: 'Jongno'),
-      Place(name: 'Seoul Forest', area: 'Seongdong'),
-      Place(name: 'Leeum Museum', area: 'Hannam'),
-    ],
-    food: [
-      FoodItem(text: 'Tteokbokki — Sindang-dong'),
-      FoodItem(text: 'Naengmyeon — Euljiro'),
-    ],
-  );
-
-  final lisbon = Trip(
-    name: 'Lisbon',
-    destination: 'Lisbon, Portugal',
-    coverSeed: 2, // slate
-    start: DateTime(2025, 10, 3),
-    end: DateTime(2025, 10, 9),
-  );
-
-  final hanoi = Trip(
-    name: 'Hanoi',
-    destination: 'Hanoi, Vietnam',
-    coverSeed: 3, // clay
-    start: DateTime(2025, 3, 2),
-    end: DateTime(2025, 3, 8),
-  );
-
-  return [kyoto, seoul, lisbon, hanoi];
 }
 
 /// Inherited access to the single [AppState].

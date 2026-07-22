@@ -119,6 +119,25 @@ abstract final class ShelfPalette {
     final hsl = HSLColor.fromColor(b);
     return hsl.withHue((hsl.hue + 26.0 * rotation) % 360).toColor();
   }
+
+  /// Cover cloth as a 128° sheen gradient (base ±12% lightness) — shared by
+  /// the shelf books and the full-bleed book cover.
+  static LinearGradient clothGradient(int seed) {
+    final cloth = coverColor(seed);
+    final hsl = HSLColor.fromColor(cloth);
+    final lighter =
+        hsl.withLightness((hsl.lightness * 1.12).clamp(0.0, 1.0)).toColor();
+    final darker =
+        hsl.withLightness((hsl.lightness * 0.88).clamp(0.0, 1.0)).toColor();
+    // 128° CSS gradient direction: lighter top-left → base → darker bottom-right.
+    const dir = Alignment(0.788, 0.616);
+    return LinearGradient(
+      begin: Alignment(-dir.x, -dir.y),
+      end: dir,
+      colors: [lighter, cloth, darker],
+      stops: const [0, 0.5, 1],
+    );
+  }
 }
 
 /// Type roles: serif (Newsreader) for diary + book pages only; system sans

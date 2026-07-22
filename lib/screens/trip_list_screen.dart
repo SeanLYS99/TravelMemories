@@ -4,21 +4,21 @@ import '../models/models.dart';
 import '../state/app_state.dart';
 import '../theme/tokens.dart';
 import '../widgets/common.dart';
-import 'book/book_reader.dart';
-import 'new_trip_screen.dart';
+import 'book/book_screen.dart';
+import 'delete_trip_sheet.dart';
 import 'settings_screen.dart';
-import 'trip/trip_shell.dart';
 
 /// 04–05 — Trips is home: a shelf, not a list. A 2-column grid of
 /// physical-feeling books, each cover auto-colored per trip. Tapping a book
-/// opens the Book directly; trips still in planning open the Plan tab.
-/// "Edit" under each book opens the trip workspace.
+/// opens it at the cover, already editable; long-pressing opens the delete
+/// sheet. "+ New trip" opens a blank book at its cover.
 class TripListScreen extends StatelessWidget {
   const TripListScreen({super.key});
 
   void _openNewTrip(BuildContext context) {
+    final trip = AppScope.of(context).createDraftTrip();
     Navigator.of(context).push(
-      MaterialPageRoute<void>(fullscreenDialog: true, builder: (_) => const NewTripScreen()),
+      MaterialPageRoute<void>(builder: (_) => BookScreen(trip: trip, isNew: true)),
     );
   }
 
@@ -114,18 +114,10 @@ class _ShelfBook extends StatelessWidget {
   final Trip trip;
   final double coverHeight;
 
-  void _openBookOrPlan(BuildContext context) {
+  void _openBook(BuildContext context) {
+    // The cover opens the Book — already editable in place.
     Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) =>
-            trip.bookReady ? BookReader(trip: trip) : TripShell(trip: trip),
-      ),
-    );
-  }
-
-  void _openWorkspace(BuildContext context) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => TripShell(trip: trip)),
+      MaterialPageRoute<void>(builder: (_) => BookScreen(trip: trip)),
     );
   }
 
@@ -136,7 +128,8 @@ class _ShelfBook extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Tappable(
-          onTap: () => _openBookOrPlan(context),
+          onTap: () => _openBook(context),
+          onLongPress: () => showDeleteTripSheet(context, trip),
           child: SizedBox(
             height: coverHeight,
             width: double.infinity,
@@ -146,30 +139,11 @@ class _ShelfBook extends StatelessWidget {
         const SizedBox(height: 9),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 2),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Expanded(
-                child: Text(
-                  trip.statusLine,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TlbType.sans(size: 12, color: c.muted),
-                ),
-              ),
-              Tappable(
-                onTap: () => _openWorkspace(context),
-                child: Padding(
-                  // Generous padding keeps the small label near a 44pt target.
-                  padding: const EdgeInsets.fromLTRB(14, 6, 0, 10),
-                  child: Text(
-                    'Edit',
-                    style: TlbType.sans(size: 13, weight: FontWeight.w500, color: c.muted),
-                  ),
-                ),
-              ),
-            ],
+          child: Text(
+            trip.statusLine,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TlbType.sans(size: 12, color: c.muted),
           ),
         ),
       ],
@@ -190,16 +164,6 @@ class _BookCover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cloth = ShelfPalette.coverColor(trip.coverSeed);
-    final hsl = HSLColor.fromColor(cloth);
-    final lighter =
-        hsl.withLightness((hsl.lightness * 1.12).clamp(0.0, 1.0)).toColor();
-    final darker =
-        hsl.withLightness((hsl.lightness * 0.88).clamp(0.0, 1.0)).toColor();
-
-    // 128° CSS gradient direction: lighter top-left → base → darker bottom-right.
-    const dir = Alignment(0.788, 0.616);
-
     return Stack(
       clipBehavior: Clip.none,
       children: [
@@ -208,12 +172,7 @@ class _BookCover extends StatelessWidget {
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
               borderRadius: _radius,
-              gradient: LinearGradient(
-                begin: Alignment(-dir.x, -dir.y),
-                end: dir,
-                colors: [lighter, cloth, darker],
-                stops: const [0, 0.5, 1],
-              ),
+              gradient: ShelfPalette.clothGradient(trip.coverSeed),
               boxShadow: const [
                 BoxShadow(
                   offset: Offset(0, 16),

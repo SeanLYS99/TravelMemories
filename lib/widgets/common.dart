@@ -15,14 +15,16 @@ class Hairline extends StatelessWidget {
 
 /// Plain tap target — no Material splash anywhere in this design.
 class Tappable extends StatelessWidget {
-  const Tappable({super.key, required this.onTap, required this.child});
+  const Tappable({super.key, required this.onTap, this.onLongPress, required this.child});
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
+      onLongPress: onLongPress,
       behavior: HitTestBehavior.opaque,
       child: child,
     );

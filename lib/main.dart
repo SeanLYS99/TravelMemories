@@ -10,14 +10,17 @@ void main() {
 }
 
 class TravelLifeBookApp extends StatefulWidget {
-  const TravelLifeBookApp({super.key});
+  const TravelLifeBookApp({super.key, this.initialState});
+
+  /// Test seam: inject pre-populated state. Production always starts empty.
+  final AppState? initialState;
 
   @override
   State<TravelLifeBookApp> createState() => _TravelLifeBookAppState();
 }
 
 class _TravelLifeBookAppState extends State<TravelLifeBookApp> {
-  final AppState _state = AppState();
+  late final AppState _state = widget.initialState ?? AppState();
 
   @override
   void dispose() {

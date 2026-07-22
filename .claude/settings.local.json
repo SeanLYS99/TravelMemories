@@ -23,7 +23,23 @@
       "Bash(git add *)",
       "Bash(git commit -m 'Initial commit: Travel Memories Flutter app *)",
       "Bash(git remote *)",
-      "Bash(git push *)"
+      "Bash(git push *)",
+      "Bash(flutter --version)",
+      "Bash(xcrun simctl *)",
+      "Bash(flutter pub *)",
+      "Read(//Users/seanloh/flutter-development/**)",
+      "Read(//Users/seanloh/fvm/**)",
+      "Read(//Users/seanloh/**)",
+      "Bash(flutter upgrade *)",
+      "Bash(flutter build *)",
+      "Bash(flutter analyze *)",
+      "Bash(flutter test *)",
+      "Bash(osascript -e 'tell application \"Simulator\" to get bounds of window 1')",
+      "Bash(osascript *)",
+      "Read(//private/tmp/**)",
+      "Bash(python3 -c ' *)",
+      "Bash(git -C /Users/seanloh/Desktop/Projects/TravelMemories status --short design_handoff_travel_life_book/README.md)",
+      "Bash(git -C /Users/seanloh/Desktop/Projects/TravelMemories log --oneline -- design_handoff_travel_life_book/README.md)"
     ]
   }
 }
