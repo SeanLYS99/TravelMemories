@@ -1,0 +1,29 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell(flutter *)",
+      "PowerShell(Get-Command *)",
+      "PowerShell(try { \\(Get-Command git -ErrorAction Stop\\).Source } catch { \"git not found\" })",
+      "PowerShell(Expand-Archive *)",
+      "PowerShell(\\(Get-Item \"C:\\\\Users\\\\User\\\\Documents\\\\TravelMemoriesApp\\\\design_handoff_travel_life_book\\\\Travel Life Book.dc.html\"\\).Length / 1KB; \\(Get-Content \"C:\\\\Users\\\\User\\\\Documents\\\\TravelMemoriesApp\\\\design_handoff_travel_life_book\\\\Travel Life Book.dc.html\" | Measure-Object -Line\\).Lines)",
+      "PowerShell(& \"$env:USERPROFILE\\\\flutter\\\\bin\\\\flutter.bat\" create --project-name travel_life_book --org com.travellifebook --platforms ios,android,web .)",
+      "Bash(curl -sL -o \"/c/Users/User/Documents/TravelMemoriesApp/assets/fonts/RobotoMono-Variable.ttf\" \"https://github.com/google/fonts/raw/main/apache/robotomono/RobotoMono%5Bwght%5D.ttf\")",
+      "PowerShell($f = \"$env:USERPROFILE\\\\flutter\\\\bin\\\\flutter.bat\"; & $f pub get; & $f analyze)",
+      "PowerShell($f = \"$env:USERPROFILE\\\\flutter\\\\bin\\\\flutter.bat\"; & $f analyze; & $f test)",
+      "PowerShell($f = \"$env:USERPROFILE\\\\flutter\\\\bin\\\\flutter.bat\"; & $f test)",
+      "Bash(curl -sL -o \"/c/Users/User/Documents/TravelMemoriesApp/assets/fonts/RobotoMono-Variable.ttf\" \"https://raw.githubusercontent.com/google/fonts/main/apache/robotomono/RobotoMono%5Bwght%5D.ttf\")",
+      "Bash(xxd)",
+      "Bash(curl -s \"https://api.github.com/repos/google/fonts/contents/apache/robotomono\")",
+      "Bash(curl -s \"https://api.github.com/repos/google/fonts/contents/ofl/robotomono\")",
+      "Bash(curl -sL -o \"/c/Users/User/Documents/TravelMemoriesApp/assets/fonts/RobotoMono-Variable.ttf\" \"https://raw.githubusercontent.com/google/fonts/main/ofl/robotomono/RobotoMono%5Bwght%5D.ttf\")",
+      "Read(//c/Users/User/AppData/Local/Temp/claude/C--Users-User-Documents-TravelMemoriesApp/27482da5-5d16-46ce-a449-6c77a484e8d5/tasks/**)",
+      "PowerShell($json = Get-Content \"C:\\\\Users\\\\User\\\\.claude\\\\projects\\\\C--Users-User-Documents-TravelMemoriesApp\\\\27482da5-5d16-46ce-a449-6c77a484e8d5\\\\tool-results\\\\toolu_014Taoc6wtbv6EmybfPL5JSH.txt\" -Raw | ConvertFrom-Json; $out = \"C:\\\\Users\\\\User\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--Users-User-Documents-TravelMemoriesApp\\\\27482da5-5d16-46ce-a449-6c77a484e8d5\\\\scratchpad\\\\remote-tlb.dc.html\"; [System.IO.File]::WriteAllText\\($out, $json.content\\); Write-Output \"remote bytes: $\\(\\(Get-Item $out\\).Length\\)\"; Write-Output \"local bytes: $\\(\\(Get-Item 'C:\\\\Users\\\\User\\\\Documents\\\\TravelMemoriesApp\\\\design_handoff_travel_life_book\\\\Travel Life Book.dc.html'\\).Length\\)\")",
+      "PowerShell($in = \"C:\\\\Users\\\\User\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--Users-User-Documents-TravelMemoriesApp\\\\27482da5-5d16-46ce-a449-6c77a484e8d5\\\\scratchpad\\\\remote-tlb.dc.html\"; $out = \"C:\\\\Users\\\\User\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--Users-User-Documents-TravelMemoriesApp\\\\27482da5-5d16-46ce-a449-6c77a484e8d5\\\\scratchpad\\\\remote-tlb-fixed.dc.html\"; $text = [System.IO.File]::ReadAllText\\($in, [Text.Encoding]::UTF8\\); $bytes = [Text.Encoding]::GetEncoding\\(1252\\).GetBytes\\($text\\); $fixed = [Text.Encoding]::UTF8.GetString\\($bytes\\); [System.IO.File]::WriteAllText\\($out, $fixed, \\(New-Object Text.UTF8Encoding\\($false\\)\\)\\); Write-Output \"fixed bytes: $\\(\\(Get-Item $out\\).Length\\)\")",
+      "Bash(git init *)",
+      "Bash(git add *)",
+      "Bash(git commit -m 'Initial commit: Travel Memories Flutter app *)",
+      "Bash(git remote *)",
+      "Bash(git push *)"
+    ]
+  }
+}
